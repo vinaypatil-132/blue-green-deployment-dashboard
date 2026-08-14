@@ -36,10 +36,25 @@ jobs:
                   oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
                   audience: ${{ secrets.TS_AUDIENCE }}
                   tags: tag:ci
-                  ping: 100.88.105.40
 
             - name: Test Tailscale connection
               run: |
                   tailscale status
-                  curl -fsS http://100.88.105.40:8080/health
-                  curl -fsS http://100.88.105.40:8080/version
+                  tailscale ping 100.88.105.40
+
+            - name: Test SSH connection
+              env:
+                  DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+              run: |
+                  mkdir -p ~/.ssh
+                  printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+                  chmod 600 ~/.ssh/deploy_key
+
+                  ssh-keyscan -p 8022 100.88.105.40 >> ~/.ssh/known_hosts
+
+                  ssh \
+                    -i ~/.ssh/deploy_key \
+                    -p 8022 \
+                    -o StrictHostKeyChecking=yes \
+                    u0_a326@100.88.105.40 \
+                    'echo "SSH connection successful"; whoami; hostname'
