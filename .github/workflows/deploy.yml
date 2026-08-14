@@ -7,29 +7,14 @@ on:
     workflow_dispatch:
 
 permissions:
-    id-token: write
     contents: read
+    id-token: write
 
 jobs:
     deploy:
         runs-on: ubuntu-latest
 
         steps:
-            - name: Checkout repository
-              uses: actions/checkout@v6
-
-            - name: Setup Node.js
-              uses: actions/setup-node@v4
-              with:
-                  node-version: 24
-                  cache: npm
-
-            - name: Install dependencies
-              run: npm ci
-
-            - name: Build application
-              run: npm run build -- --webpack
-
             - name: Connect to Tailscale
               uses: tailscale/github-action@v4
               with:
@@ -37,14 +22,10 @@ jobs:
                   audience: ${{ secrets.TS_AUDIENCE }}
                   tags: tag:ci
 
-            - name: Test Tailscale connection
-              run: |
-                  tailscale status
-                  tailscale ping --c=3 --until-direct=false 100.88.105.40
-
-            - name: Test SSH connection
+            - name: Deploy to S25
               env:
                   DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+                  GITHUB_SHA: ${{ github.sha }}
               run: |
                   set -e
 
@@ -52,18 +33,97 @@ jobs:
                   printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
                   chmod 600 ~/.ssh/deploy_key
 
-                  echo "Checking SSH key format..."
-                  ssh-keygen -y -f ~/.ssh/deploy_key > /tmp/deploy_key.pub
-
-                  echo "SSH public key fingerprint:"
-                  ssh-keygen -lf /tmp/deploy_key.pub
-
-                  echo "Testing SSH connection..."
-                  ssh -vvv \
+                  ssh \
                     -i ~/.ssh/deploy_key \
                     -p 8022 \
                     -o StrictHostKeyChecking=no \
                     -o UserKnownHostsFile=/dev/null \
                     -o ConnectTimeout=15 \
                     u0_a326@100.88.105.40 \
-                    'echo "SSH connection successful"; whoami; pwd; hostname'
+                    "GITHUB_SHA='$GITHUB_SHA' bash -s" << 'REMOTE'
+                      set -e
+
+                      BASE="$HOME/apps/blue-green"
+
+                      echo "Checking active environment..."
+
+                      CURRENT=$(curl -s http://127.0.0.1:8080/version)
+
+                      if echo "$CURRENT" | grep -q '"environment":"BLUE"'; then
+                        ACTIVE="blue"
+                        TARGET="green"
+                        TARGET_PORT="3002"
+                        TARGET_ENV="GREEN"
+                      else
+                        ACTIVE="green"
+                        TARGET="blue"
+                        TARGET_PORT="3001"
+                        TARGET_ENV="BLUE"
+                      fi
+
+                      TARGET_VERSION="1.1.0"
+                      TARGET_ID="dep-${TARGET}-${GITHUB_SHA:0:7}"
+
+                      echo "Active environment: $ACTIVE"
+                      echo "Target environment: $TARGET"
+                      echo "Target port: $TARGET_PORT"
+                      echo "Deployment ID: $TARGET_ID"
+
+                      cd "$BASE/$TARGET"
+
+                      echo "Updating source..."
+                      git fetch origin main
+                      git reset --hard origin/main
+
+                      echo "Installing dependencies..."
+                      npm ci
+
+                      echo "Building application..."
+                      npm run build -- --webpack
+
+                      echo "Starting $TARGET..."
+
+                      PORT="$TARGET_PORT" \
+                      ACTIVE_ENVIRONMENT="$TARGET_ENV" \
+                      APP_VERSION="$TARGET_VERSION" \
+                      DEPLOYMENT_ID="$TARGET_ID" \
+                      pm2 restart "$TARGET" --update-env
+
+                      echo "Waiting for application..."
+                      sleep 5
+
+                      echo "Running health check..."
+                      HEALTH=$(curl -fsS "http://127.0.0.1:$TARGET_PORT/health")
+
+                      echo "$HEALTH"
+
+                      if ! echo "$HEALTH" | grep -q '"status":"healthy"'; then
+                        echo "Health check failed."
+                        exit 1
+                      fi
+
+                      echo "$TARGET is healthy."
+
+                      echo "Switching Caddy..."
+
+                      CADDYFILE="$BASE/blue/caddy/Caddyfile"
+
+                      sed -i "s/reverse_proxy localhost:[0-9]*/reverse_proxy localhost:$TARGET_PORT/" "$CADDYFILE"
+
+                      caddy reload \
+                        --config "$CADDYFILE" \
+                        --adapter caddyfile
+
+                      echo "Verifying production..."
+
+                      sleep 2
+
+                      curl -fsS http://127.0.0.1:8080/health
+                      curl -fsS http://127.0.0.1:8080/version
+
+                      echo
+                      echo "Deployment successful."
+                      echo "Active environment: $TARGET"
+
+                      pm2 save
+                  REMOTE
