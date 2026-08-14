@@ -36,8 +36,10 @@ jobs:
                   oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
                   audience: ${{ secrets.TS_AUDIENCE }}
                   tags: tag:ci
+                  ping: 100.88.105.40
 
             - name: Test Tailscale connection
               run: |
                   tailscale status
-                  tailscale ping 100.87.139.38
+                  curl -fsS http://100.88.105.40:8080/health
+                  curl -fsS http://100.88.105.40:8080/version
