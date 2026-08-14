@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { LayersIcon, ActivityIcon } from './Icons';
+import React from 'react';
+import { BrandLogoIcon, GitHubIcon, ExternalLinkIcon } from './Icons';
 import { EnvironmentType } from '@/types/deployment';
 
 interface HeaderProps {
@@ -10,49 +10,61 @@ interface HeaderProps {
 }
 
 export function Header({ environment, version }: HeaderProps) {
-  const [currentTime, setCurrentTime] = useState<string>('');
-
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(now.toLocaleTimeString('en-US', { hour12: false }));
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const isGreen = environment === 'GREEN';
-
   return (
-    <header className="dashboard-header">
-      <div className="header-inner">
-        <div className="brand-section">
-          <div className="brand-logo">
-            <LayersIcon size={20} />
-          </div>
-          <div>
-            <h1 className="brand-title">Blue-Green Deployment Dashboard</h1>
-            <p className="brand-subtitle">DevOps Demonstration Architecture - Testing</p>
-          </div>
-        </div>
-
-        <div className="header-meta">
-          <div className={`badge ${isGreen ? 'badge-env-green' : 'badge-env-blue'}`}>
-            <span className={`pulse-dot ${isGreen ? 'green' : 'blue'}`} />
-            <span>{environment} INSTANCE • v{version}</span>
-          </div>
-
-          <div className="badge badge-healthy">
-            <ActivityIcon size={14} />
-            <span>HEALTHY</span>
-          </div>
-
-          {currentTime && (
-            <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-              {currentTime} UTC
+    <header className="navbar-compact">
+      <div className="compact-container">
+        <div className="navbar-inner">
+          {/* Brand */}
+          <div className="brand-wrapper">
+            <BrandLogoIcon size={32} />
+            <div className="brand-text-group">
+              <span className="brand-title-text">
+                Blue-Green <span>Deploy</span>
+              </span>
+              <span className="brand-subtitle-text">Zero-Downtime Infrastructure</span>
             </div>
-          )}
+          </div>
+
+          {/* Actions & Metadata */}
+          <div className="navbar-actions">
+            <div className="env-meta-pill mono" title={`Active Node: ${environment}`}>
+              <span className="pulse-dot-green" />
+              <span>{environment} • v{version}</span>
+            </div>
+
+            <a
+              href="/health"
+              target="_blank"
+              rel="noreferrer"
+              className="nav-action-link mono"
+              title="JSON Health Probe"
+            >
+              <span>/health</span>
+              <ExternalLinkIcon size={13} />
+            </a>
+
+            <a
+              href="/version"
+              target="_blank"
+              rel="noreferrer"
+              className="nav-action-link mono"
+              title="JSON Version Metadata"
+            >
+              <span>/version</span>
+              <ExternalLinkIcon size={13} />
+            </a>
+
+            <a
+              href="https://github.com/vinaypatil-132/blue-green-deployment-dashboard"
+              target="_blank"
+              rel="noreferrer"
+              className="btn-github-nav"
+              title="GitHub Repository"
+            >
+              <GitHubIcon size={16} />
+              <span>GitHub</span>
+            </a>
+          </div>
         </div>
       </div>
     </header>

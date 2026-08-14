@@ -2,15 +2,16 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Blue-Green Deployment Dashboard',
-  description: 'Technical DevOps dashboard demonstrating zero-downtime Blue-Green deployments.',
+  title: 'DeployFlow — Zero-Downtime Blue-Green Deployment Platform',
+  description:
+    'Modern DevOps platform demonstrating seamless zero-downtime Blue-Green deployments with automated health verification and real-time telemetry.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#090d16',
+  themeColor: '#FFFFFF',
 };
 
 export default function RootLayout({
