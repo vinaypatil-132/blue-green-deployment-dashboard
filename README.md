@@ -1,36 +1,118 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Blue-Green Deployment Dashboard
 
-## Getting Started
+A clean, modern technical dashboard designed to demonstrate and monitor zero-downtime Blue-Green deployments. Built with Next.js and TypeScript, optimized for lightweight execution on local machines and mobile environments (e.g., Samsung Galaxy S25 running Termux).
 
-First, run the development server:
+---
 
+## 🌟 Features
+
+- **Dynamic Environment Detection**: Displays active instance as `BLUE` or `GREEN` with corresponding visual theme accents and status beacons.
+- **Dedicated Health & Version Endpoints**:
+  - `GET /health` — Returns JSON health status, process uptime, and system memory stats.
+  - `GET /version` — Returns JSON application version, environment, deployment ID, and release metadata.
+- **Lightweight Runtime Telemetry**:
+  - Node.js runtime version
+  - OS platform and CPU architecture (`linux / arm64`, etc.)
+  - Real-time process uptime counter
+  - Memory usage breakdown (RSS, Heap Used, Heap Total)
+- **Deployment Details & Release Notes**: Displays deployment ID, deployment timestamp, commit messages, and deployment strategy (`Deployment Strategy: Blue-Green`).
+- **Visual Architecture Pipeline**: Interactive visualization of the complete DevOps pipeline (`GitHub` → `GitHub Actions` → `Build & Test` → `PM2` → `Blue/Green Instances` → `Health Check` → `Caddy` → `Tailscale`).
+
+---
+
+## ⚙️ Environment Configuration
+
+Configuration is passed via environment variables (see `.env.example`):
+
+| Variable | Description | Default | Example |
+| :--- | :--- | :--- | :--- |
+| `ACTIVE_ENVIRONMENT` | Active instance environment (`BLUE` or `GREEN`) | `BLUE` | `GREEN` |
+| `APP_VERSION` | Semantic application version | `1.0.0` | `1.1.0` |
+| `DEPLOYMENT_ID` | Unique deployment identifier or commit SHA | Auto-generated | `dep-green-20260814-01` |
+| `DEPLOYED_AT` | Deployment timestamp (ISO 8601 string) | Process start time | `2026-08-14T08:00:00.000Z` |
+| `DEPLOY_MESSAGE` | Release notes or commit message | Default description | `Upgraded authentication layer` |
+| `PORT` | HTTP server port | `3000` | `3001` or `3002` |
+
+---
+
+## 🚀 Running Locally
+
+### 1. Install Dependencies
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Run as BLUE Environment (e.g., Port 3001)
+```bash
+ACTIVE_ENVIRONMENT=BLUE APP_VERSION=1.0.0 PORT=3001 npm run dev
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 3. Run as GREEN Environment (e.g., Port 3002)
+```bash
+ACTIVE_ENVIRONMENT=GREEN APP_VERSION=1.1.0 PORT=3002 npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 4. Build for Production
+```bash
+npm run build
+```
 
-## Learn More
+To run the production build:
+```bash
+PORT=3001 ACTIVE_ENVIRONMENT=BLUE npm start -- -p 3001
+# Or for Green:
+PORT=3002 ACTIVE_ENVIRONMENT=GREEN npm start -- -p 3002
+```
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 📡 API Endpoints
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 1. `GET /health`
+Returns JSON health status and system telemetry.
 
-## Deploy on Vercel
+**Sample Response:**
+```json
+{
+  "status": "healthy",
+  "timestamp": "2026-08-14T08:26:15.846Z",
+  "uptime": 21,
+  "environment": "BLUE",
+  "version": "1.0.0",
+  "deploymentId": "dep-blue-001",
+  "strategy": "Blue-Green",
+  "system": {
+    "nodeVersion": "v22.23.2",
+    "platform": "linux",
+    "arch": "x64",
+    "memory": {
+      "rss": "109.27 MB",
+      "heapUsed": "24.54 MB",
+      "heapTotal": "26.27 MB"
+    }
+  }
+}
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 2. `GET /version`
+Returns JSON version metadata.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Sample Response:**
+```json
+{
+  "version": "1.0.0",
+  "environment": "BLUE",
+  "deploymentId": "dep-blue-001",
+  "deployedAt": "2026-08-14T08:26:15.843Z",
+  "strategy": "Blue-Green",
+  "deployMessage": "Initial release on BLUE"
+}
+```
+
+---
+
+## 📱 Termux / Samsung Galaxy S25 Deployment Notes
+
+- Uses standard Node.js and Next.js, requiring zero native binary compilation dependencies.
+- Fast startup and low memory footprint (~25MB heap).
+- Responsive UI adapts cleanly to mobile screens and desktop monitors.

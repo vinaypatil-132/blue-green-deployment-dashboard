@@ -1,69 +1,73 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { getAppConfig } from '@/lib/config';
+import { getHealthData, getSystemTelemetry } from '@/lib/health';
+import { Header } from '@/components/Header';
+import { EnvironmentBanner } from '@/components/EnvironmentBanner';
+import { MetricsGrid } from '@/components/MetricsGrid';
+import { RuntimeTelemetry } from '@/components/RuntimeTelemetry';
+import { DeploymentDetails } from '@/components/DeploymentDetails';
+import { ArchitectureDiagram } from '@/components/ArchitectureDiagram';
 
-export default function Home() {
+export const dynamic = 'force-dynamic';
+
+export default function DashboardPage() {
+  const config = getAppConfig();
+  const healthData = getHealthData();
+  const telemetry = getSystemTelemetry();
+
+  const themeClass = config.environment === 'GREEN' ? 'theme-green' : 'theme-blue';
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className={`dashboard-container ${themeClass}`}>
+      <Header environment={config.environment} version={config.version} />
+
+      <main className="main-content">
+        {/* Hero Environment Banner */}
+        <EnvironmentBanner
+          environment={config.environment}
+          version={config.version}
+          deploymentId={config.deploymentId}
+          strategy={config.strategy}
         />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+        {/* Primary Metrics Grid */}
+        <MetricsGrid
+          environment={config.environment}
+          version={config.version}
+          deploymentId={config.deploymentId}
+          healthStatus={healthData.status}
+          strategy={config.strategy}
+        />
+
+        {/* 2-Column Telemetry & Deployment Details */}
+        <div className="dashboard-columns">
+          <RuntimeTelemetry initialTelemetry={telemetry} />
+
+          <DeploymentDetails
+            deploymentId={config.deploymentId}
+            deployedAt={config.deployedAt}
+            deployMessage={config.deployMessage}
+            environment={config.environment}
+            version={config.version}
+          />
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+
+        {/* Architecture Pipeline Visualizer */}
+        <ArchitectureDiagram
+          environment={config.environment}
+          version={config.version}
+        />
       </main>
+
+      <footer className="dashboard-footer">
+        <div className="footer-inner">
+          <div>
+            <span>Blue-Green Deployment Dashboard</span> • <span>Samsung S25 / Termux Ready</span>
+          </div>
+          <div className="mono">
+            Node: {telemetry.nodeVersion} • Env: {config.environment} • Port: {config.port}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
