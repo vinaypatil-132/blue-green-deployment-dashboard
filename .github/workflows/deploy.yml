@@ -46,15 +46,24 @@ jobs:
               env:
                   DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
               run: |
+                  set -e
+
                   mkdir -p ~/.ssh
                   printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
                   chmod 600 ~/.ssh/deploy_key
 
-                  ssh-keyscan -p 8022 100.88.105.40 >> ~/.ssh/known_hosts
+                  echo "Checking SSH key format..."
+                  ssh-keygen -y -f ~/.ssh/deploy_key > /tmp/deploy_key.pub
 
-                  ssh \
+                  echo "SSH public key fingerprint:"
+                  ssh-keygen -lf /tmp/deploy_key.pub
+
+                  echo "Testing SSH connection..."
+                  ssh -vvv \
                     -i ~/.ssh/deploy_key \
                     -p 8022 \
-                    -o StrictHostKeyChecking=yes \
+                    -o StrictHostKeyChecking=no \
+                    -o UserKnownHostsFile=/dev/null \
+                    -o ConnectTimeout=15 \
                     u0_a326@100.88.105.40 \
-                    'echo "SSH connection successful"; whoami; hostname'
+                    'echo "SSH connection successful"; whoami; pwd; hostname'
