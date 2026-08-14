@@ -40,7 +40,7 @@ jobs:
             - name: Test Tailscale connection
               run: |
                   tailscale status
-                  tailscale ping 100.88.105.40
+                  tailscale ping --c=3 --until-direct=false 100.88.105.40
 
             - name: Test SSH connection
               env:
