@@ -1,129 +1,129 @@
 name: Blue-Green Deployment
 
 on:
-    push:
-        branches:
-            - main
-    workflow_dispatch:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
-    contents: read
-    id-token: write
+  contents: read
+  id-token: write
 
 jobs:
-    deploy:
-        runs-on: ubuntu-latest
+  deploy:
+    runs-on: ubuntu-latest
 
-        steps:
-            - name: Connect to Tailscale
-              uses: tailscale/github-action@v4
-              with:
-                  oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-                  audience: ${{ secrets.TS_AUDIENCE }}
-                  tags: tag:ci
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:ci
 
-            - name: Deploy to S25
-              env:
-                  DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-                  GITHUB_SHA: ${{ github.sha }}
-              run: |
-                  set -e
+      - name: Deploy to S25
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          set -e
 
-                  mkdir -p ~/.ssh
-                  printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-                  chmod 600 ~/.ssh/deploy_key
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
 
-                  ssh \
-                    -i ~/.ssh/deploy_key \
-                    -p 8022 \
-                    -o StrictHostKeyChecking=no \
-                    -o UserKnownHostsFile=/dev/null \
-                    -o ConnectTimeout=15 \
-                    u0_a326@100.88.105.40 \
-                    "GITHUB_SHA='$GITHUB_SHA' bash -s" << 'REMOTE'
-                      set -e
+          ssh \
+            -i ~/.ssh/deploy_key \
+            -p 8022 \
+            -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null \
+            -o ConnectTimeout=15 \
+            u0_a326@100.88.105.40 \
+            "GITHUB_SHA='$GITHUB_SHA' bash -s" << 'REMOTE'
+              set -e
 
-                      BASE="$HOME/apps/blue-green"
+              BASE="$HOME/apps/blue-green"
 
-                      echo "Checking active environment..."
+              echo "Checking active environment..."
 
-                      CURRENT=$(curl -s http://127.0.0.1:8080/version)
+              CURRENT=$(curl -s http://127.0.0.1:8080/version)
 
-                      if echo "$CURRENT" | grep -q '"environment":"BLUE"'; then
-                        ACTIVE="blue"
-                        TARGET="green"
-                        TARGET_PORT="3002"
-                        TARGET_ENV="GREEN"
-                      else
-                        ACTIVE="green"
-                        TARGET="blue"
-                        TARGET_PORT="3001"
-                        TARGET_ENV="BLUE"
-                      fi
+              if echo "$CURRENT" | grep -q '"environment":"BLUE"'; then
+                ACTIVE="blue"
+                TARGET="green"
+                TARGET_PORT="3002"
+                TARGET_ENV="GREEN"
+              else
+                ACTIVE="green"
+                TARGET="blue"
+                TARGET_PORT="3001"
+                TARGET_ENV="BLUE"
+              fi
 
-                      TARGET_VERSION="1.1.0"
-                      TARGET_ID="dep-${TARGET}-${GITHUB_SHA:0:7}"
+              TARGET_VERSION="1.2.0"
+              TARGET_ID="dep-${TARGET}-${GITHUB_SHA:0:7}"
 
-                      echo "Active environment: $ACTIVE"
-                      echo "Target environment: $TARGET"
-                      echo "Target port: $TARGET_PORT"
-                      echo "Deployment ID: $TARGET_ID"
+              echo "Active environment: $ACTIVE"
+              echo "Target environment: $TARGET"
+              echo "Target port: $TARGET_PORT"
+              echo "Deployment ID: $TARGET_ID"
 
-                      cd "$BASE/$TARGET"
+              cd "$BASE/$TARGET"
 
-                      echo "Updating source..."
-                      git fetch origin main
-                      git reset --hard origin/main
+              echo "Updating source..."
+              git fetch origin main
+              git reset --hard origin/main
 
-                      echo "Installing dependencies..."
-                      npm ci
+              echo "Installing dependencies..."
+              npm ci
 
-                      echo "Building application..."
-                      npm run build -- --webpack
+              echo "Building application..."
+              npm run build -- --webpack
 
-                      echo "Starting $TARGET..."
+              echo "Starting $TARGET..."
 
-                      PORT="$TARGET_PORT" \
-                      ACTIVE_ENVIRONMENT="$TARGET_ENV" \
-                      APP_VERSION="$TARGET_VERSION" \
-                      DEPLOYMENT_ID="$TARGET_ID" \
-                      pm2 restart "$TARGET" --update-env
+              PORT="$TARGET_PORT" \
+              ACTIVE_ENVIRONMENT="$TARGET_ENV" \
+              APP_VERSION="$TARGET_VERSION" \
+              DEPLOYMENT_ID="$TARGET_ID" \
+              pm2 restart "$TARGET" --update-env
 
-                      echo "Waiting for application..."
-                      sleep 5
+              echo "Waiting for application..."
+              sleep 5
 
-                      echo "Running health check..."
-                      HEALTH=$(curl -fsS "http://127.0.0.1:$TARGET_PORT/health")
+              echo "Running health check..."
+              HEALTH=$(curl -fsS "http://127.0.0.1:$TARGET_PORT/health")
 
-                      echo "$HEALTH"
+              echo "$HEALTH"
 
-                      if ! echo "$HEALTH" | grep -q '"status":"healthy"'; then
-                        echo "Health check failed."
-                        exit 1
-                      fi
+              if ! echo "$HEALTH" | grep -q '"status":"healthy"'; then
+                echo "Health check failed."
+                exit 1
+              fi
 
-                      echo "$TARGET is healthy."
+              echo "$TARGET is healthy."
 
-                      echo "Switching Caddy..."
+              echo "Switching Caddy..."
 
-                      CADDYFILE="$BASE/blue/caddy/Caddyfile"
+              CADDYFILE="$BASE/blue/caddy/Caddyfile"
 
-                      sed -i "s/reverse_proxy localhost:[0-9]*/reverse_proxy localhost:$TARGET_PORT/" "$CADDYFILE"
+              sed -i "s/reverse_proxy localhost:[0-9]*/reverse_proxy localhost:$TARGET_PORT/" "$CADDYFILE"
 
-                      caddy reload \
-                        --config "$CADDYFILE" \
-                        --adapter caddyfile
+              caddy reload \
+                --config "$CADDYFILE" \
+                --adapter caddyfile
 
-                      echo "Verifying production..."
+              echo "Verifying production..."
 
-                      sleep 2
+              sleep 2
 
-                      curl -fsS http://127.0.0.1:8080/health
-                      curl -fsS http://127.0.0.1:8080/version
+              curl -fsS http://127.0.0.1:8080/health
+              curl -fsS http://127.0.0.1:8080/version
 
-                      echo
-                      echo "Deployment successful."
-                      echo "Active environment: $TARGET"
+              echo
+              echo "Deployment successful."
+              echo "Active environment: $TARGET"
 
-                      pm2 save
-                  REMOTE
+              pm2 save
+          REMOTE
