@@ -33,7 +33,7 @@ export function Header({ environment, version }: HeaderProps) {
           </div>
           <div>
             <h1 className="brand-title">Blue-Green Deployment Dashboard</h1>
-            <p className="brand-subtitle">DevOps Demonstration Architecture</p>
+            <p className="brand-subtitle">DevOps Demonstration Architecture - Testing</p>
           </div>
         </div>
 
