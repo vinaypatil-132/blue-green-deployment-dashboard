@@ -23,7 +23,7 @@ export function HeroSection({ environment, version }: HeroSectionProps) {
 
             {/* Main Heading */}
             <h1 className="hero-main-title">
-              Deploy with Confidence using <span>Blue-Green Deployments</span>.
+              Deploy with confidence using <span>Blue-Green Deployments</span>.
             </h1>
 
             {/* Short Description */}
